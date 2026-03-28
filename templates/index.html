@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMW Sales Prediction AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════
+     NAVBAR
+════════════════════════════════════════════════ -->
+<nav class="navbar" id="navbar">
+  <div class="nav-brand" onclick="scrollToTop()">
+    <div class="nav-logo">B</div>
+    <span>BMW Prediction AI</span>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#prediction">Predict</a></li>
+    <li><a href="#chart">Results</a></li>
+    <li><a href="#model-info">Model</a></li>
+    <li><a href="#train-section">Train</a></li>
+  </ul>
+  <div class="nav-status">
+    {% if model_ready %}
+      <span class="status-dot online"></span>
+      <span class="status-text">Model Ready</span>
+    {% else %}
+      <span class="status-dot offline"></span>
+      <span class="status-text">Model Offline</span>
+    {% endif %}
+  </div>
+  <button class="hamburger" id="hamburger">☰</button>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="#prediction">Predict</a>
+    <a href="#chart">Results</a>
+    <a href="#model-info">Model</a>
+    <a href="#train-section">Train</a>
+  </div>
+</nav>
+
+<!-- ════════════════════════════════════════════════
+     HERO
+════════════════════════════════════════════════ -->
+<section class="hero" id="hero">
+  <canvas id="particleCanvas"></canvas>
+  <div class="hero-glow"></div>
+  <div class="hero-grid-bg"></div>
+
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="badge-dot"></span>
+      Neural Network · MLPRegressor · scikit-learn
+    </div>
+    <h1 class="hero-title">
+      BMW Sales<br />
+      <span class="gradient-text">Prediction AI</span>
+    </h1>
+    <p class="hero-sub">
+      AI-powered forecasting using Neural Network trained on
+      3,072 records of global BMW sales data 2018–2025
+    </p>
+    <div class="hero-btns">
+      <a href="#prediction" class="btn-primary">Start Prediction</a>
+      <a href="#chart" class="btn-outline">View Results</a>
+    </div>
+
+    <!-- stat strip -->
+    <div class="hero-stats">
+      <div class="h-stat"><span class="h-val">3,072</span><span class="h-lbl">Records</span></div>
+      <div class="h-divider"></div>
+      <div class="h-stat"><span class="h-val">9</span><span class="h-lbl">Features</span></div>
+      <div class="h-divider"></div>
+      <div class="h-stat"><span class="h-val">64→32</span><span class="h-lbl">MLP Layers</span></div>
+      <div class="h-divider"></div>
+      <div class="h-stat"><span class="h-val">2018–25</span><span class="h-lbl">Dataset</span></div>
+    </div>
+  </div>
+
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════
+     PREDICTION FORM
+════════════════════════════════════════════════ -->
+<section class="section" id="prediction">
+  <div class="container">
+    <div class="section-head reveal">
+      <p class="section-tag">Neural Network</p>
+      <h2 class="section-title">Sales Prediction</h2>
+      <p class="section-sub">Enter market parameters to forecast monthly BMW unit sales</p>
+    </div>
+
+    {% if not model_ready %}
+    <div class="warn-banner reveal">
+      ⚠️ Model not loaded. Use the
+      <a href="#train-section" style="color:var(--green);font-weight:600;text-decoration:underline">Train Model</a>
+      section below or run <code>python train_model.py</code>, then restart Flask.
+    </div>
+    {% endif %}
+
+    <div class="pred-layout">
+      <!-- FORM -->
+      <div class="glass-card pred-form reveal">
+        <h3 class="form-title">Input Parameters</h3>
+
+        <div id="formError" class="form-error" style="display:none;"></div>
+
+        <div class="form-grid">
+          <!-- Row 1 -->
+          <div class="field">
+            <label for="f_year">Year</label>
+            <input type="number" id="f_year" value="2025" min="2000" max="2100" placeholder="e.g. 2025" />
+            <span class="field-hint">2018 – 2030</span>
+          </div>
+          <div class="field">
+            <label for="f_month">Month</label>
+            <input type="number" id="f_month" value="6" min="1" max="12" placeholder="1 – 12" />
+            <span class="field-hint">1 = January, 12 = December</span>
+          </div>
+          <!-- Row 2 -->
+          <div class="field">
+            <label for="f_region">Region</label>
+            <div class="select-wrap">
+              <select id="f_region">
+                {% for r in regions %}
+                <option value="{{ r }}">{{ r }}</option>
+                {% endfor %}
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f_model">BMW Model</label>
+            <div class="select-wrap">
+              <select id="f_model">
+                {% for m in models %}
+                <option value="{{ m }}" {% if m == 'X5' %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+          <!-- Row 3 -->
+          <div class="field">
+            <label for="f_price">Avg Price (EUR)</label>
+            <input type="number" id="f_price" value="70000" min="1" step="500" placeholder="e.g. 70000" />
+            <span class="field-hint">Average selling price in EUR</span>
+          </div>
+          <div class="field">
+            <label for="f_gdp">GDP Growth (%)</label>
+            <input type="number" id="f_gdp" value="2.5" step="0.1" placeholder="e.g. 2.5" />
+            <span class="field-hint">Annual GDP growth rate</span>
+          </div>
+          <!-- Row 4 -->
+          <div class="field">
+            <label for="f_fuel">Fuel Price Index</label>
+            <input type="number" id="f_fuel" value="1.2" step="0.01" placeholder="e.g. 1.2" />
+            <span class="field-hint">Relative fuel price index</span>
+          </div>
+          <div class="field">
+            <label for="f_premium">Premium Share (%)</label>
+            <input type="number" id="f_premium" value="18.0" step="0.1" placeholder="e.g. 18.0" />
+            <span class="field-hint">Premium segment market share</span>
+          </div>
+          <!-- Row 5 — full width -->
+          <div class="field field-full">
+            <label for="f_bev">BEV Share (0 – 1)</label>
+            <input type="number" id="f_bev" value="0.15" min="0" max="1" step="0.01" placeholder="e.g. 0.15" />
+            <span class="field-hint">Battery Electric Vehicle share (0 = 0%, 1 = 100%)</span>
+          </div>
+        </div>
+
+        <button class="btn-primary btn-predict" id="predictBtn" onclick="runPrediction()">
+          <span id="btnLabel">Predict Sales</span>
+          <span id="btnSpinner" class="btn-spinner" style="display:none;"></span>
+        </button>
+      </div>
+
+      <!-- OUTPUT PANEL -->
+      <div class="pred-right">
+        <!-- Result card -->
+        <div class="glass-card result-card" id="resultCard">
+          <p class="result-label">Predicted Units Sold</p>
+          <div id="resultBody" class="result-body">
+            <div class="result-empty">
+              <div class="empty-icon">🎯</div>
+              <p>Fill the form and click<br /><strong>Predict Sales</strong></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div class="glass-card history-card" id="historyCard" style="display:none;">
+          <p class="history-label">Recent Predictions</p>
+          <div id="historyList"></div>
+        </div>
+
+        <!-- Quick presets -->
+        <div class="glass-card presets-card">
+          <p class="preset-label">Quick Presets</p>
+          <div class="preset-btns">
+            <button class="preset-btn" onclick="applyPreset('europe_x5')">🇪🇺 Europe X5</button>
+            <button class="preset-btn" onclick="applyPreset('china_ix')">🇨🇳 China iX</button>
+            <button class="preset-btn" onclick="applyPreset('usa_3s')">🇺🇸 USA 3 Series</button>
+            <button class="preset-btn" onclick="applyPreset('row_mini')">🌍 ROW MINI</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════
+     CHART — Actual vs Predicted
+════════════════════════════════════════════════ -->
+<section class="section section-alt" id="chart">
+  <div class="container">
+    <div class="section-head reveal">
+      <p class="section-tag">Visualization</p>
+      <h2 class="section-title">Actual vs Predicted Sales</h2>
+      <p class="section-sub">Average yearly BMW unit sales — full dataset (2018–2025)</p>
+    </div>
+
+    <div class="glass-card chart-card reveal">
+      <div class="chart-header">
+        <div class="chart-legend">
+          <span class="leg-item"><span class="leg-dot green"></span> Actual Sales</span>
+          <span class="leg-item"><span class="leg-dot blue"></span> MLP Predicted</span>
+        </div>
+      </div>
+      <canvas id="salesChart" height="300"></canvas>
+    </div>
+
+    <!-- metric cards -->
+    <div class="metrics-row">
+      <div class="metric-card reveal" style="--d:0s">
+        <p class="met-val" id="m_r2">—</p>
+        <p class="met-name">R² Score</p>
+        <p class="met-desc">Coefficient of determination</p>
+      </div>
+      <div class="metric-card reveal" style="--d:.08s">
+        <p class="met-val" id="m_mse">—</p>
+        <p class="met-name">MSE</p>
+        <p class="met-desc">Mean Squared Error</p>
+      </div>
+      <div class="metric-card reveal" style="--d:.16s">
+        <p class="met-val" id="m_rmse">—</p>
+        <p class="met-name">RMSE</p>
+        <p class="met-desc">Root Mean Squared Error</p>
+      </div>
+      <div class="metric-card reveal" style="--d:.24s">
+        <p class="met-val" id="m_mae">—</p>
+        <p class="met-name">MAE</p>
+        <p class="met-desc">Mean Absolute Error</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════
+     MODEL INFO
+════════════════════════════════════════════════ -->
+<section class="section" id="model-info">
+  <div class="container">
+    <div class="section-head reveal">
+      <p class="section-tag">Architecture</p>
+      <h2 class="section-title">MLP Model Structure</h2>
+    </div>
+
+    <!-- Network diagram -->
+    <div class="glass-card network-card reveal">
+      <div class="network-diagram" id="networkDiagram"></div>
+    </div>
+
+    <!-- Layer cards -->
+    <div class="layer-grid">
+      <div class="glass-card layer-card reveal" style="--d:0s">
+        <div class="layer-num green-num">1</div>
+        <div>
+          <p class="layer-name">Input Layer</p>
+          <p class="layer-desc">9 neurons — Year, Month, Region, Model, Avg Price, GDP Growth, Fuel Index, Premium Share, BEV Share</p>
+        </div>
+      </div>
+      <div class="glass-card layer-card reveal" style="--d:.1s">
+        <div class="layer-num">2</div>
+        <div>
+          <p class="layer-name">Hidden Layer 1</p>
+          <p class="layer-desc">64 neurons · ReLU activation · L2 regularization (α=0.0001)</p>
+        </div>
+      </div>
+      <div class="glass-card layer-card reveal" style="--d:.2s">
+        <div class="layer-num">3</div>
+        <div>
+          <p class="layer-name">Hidden Layer 2</p>
+          <p class="layer-desc">32 neurons · ReLU activation · Adam optimizer (lr=0.001)</p>
+        </div>
+      </div>
+      <div class="glass-card layer-card reveal" style="--d:.3s">
+        <div class="layer-num green-num">4</div>
+        <div>
+          <p class="layer-name">Output Layer</p>
+          <p class="layer-desc">1 neuron · Linear activation → Units Sold (regression)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Training config -->
+    <div class="glass-card train-config reveal">
+      <p class="tc-label">Training Configuration</p>
+      <div class="tc-grid">
+        <div class="tc-item"><p class="tc-val">Adam</p><p class="tc-key">Optimizer</p></div>
+        <div class="tc-item"><p class="tc-val">MSE</p><p class="tc-key">Loss</p></div>
+        <div class="tc-item"><p class="tc-val">StandardScaler</p><p class="tc-key">Normalization</p></div>
+        <div class="tc-item"><p class="tc-val">LabelEncoder</p><p class="tc-key">Categorical</p></div>
+        <div class="tc-item"><p class="tc-val">80 / 20</p><p class="tc-key">Train / Test Split</p></div>
+        <div class="tc-item"><p class="tc-val">relu</p><p class="tc-key">Activation</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════
+     TRAIN MODEL SECTION
+════════════════════════════════════════════════ -->
+<section class="section section-alt" id="train-section">
+  <div class="container">
+    <div class="section-head reveal">
+      <p class="section-tag">MLPRegressor</p>
+      <h2 class="section-title">Train Model</h2>
+      <p class="section-sub">Adjust hyperparameters — the network diagram updates live as you configure</p>
+    </div>
+
+    <div class="train-layout">
+      <!-- LEFT: hyperparameter controls -->
+      <div class="glass-card train-panel reveal">
+        <h3 class="form-title">Hyperparameter Configuration</h3>
+
+        <!-- ── ARCHITECTURE ─────────────────────── -->
+        <div class="hp-section">
+          <p class="hp-section-title">Architecture</p>
+
+          <!-- Hidden Layers builder -->
+          <div class="hp-row">
+            <label class="hp-label">Hidden Layers
+              <span class="hp-badge" id="badge_layers">2 layers</span>
+            </label>
+            <div class="layer-builder" id="layerBuilder">
+              <!-- populated by JS -->
+            </div>
+            <div class="layer-builder-btns">
+              <button class="lb-btn" onclick="addLayer()" title="Add layer">＋ Add Layer</button>
+              <button class="lb-btn lb-btn-red" onclick="removeLayer()" title="Remove layer">－ Remove</button>
+            </div>
+          </div>
+
+          <!-- Activation -->
+          <div class="hp-row">
+            <label class="hp-label">Activation Function</label>
+            <div class="hp-btn-group" id="grp_activation">
+              <button class="hpbg-btn active" data-val="relu"    onclick="setGroup('activation','relu',this)">ReLU</button>
+              <button class="hpbg-btn"        data-val="tanh"    onclick="setGroup('activation','tanh',this)">Tanh</button>
+              <button class="hpbg-btn"        data-val="logistic" onclick="setGroup('activation','logistic',this)">Sigmoid</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── OPTIMIZER ────────────────────────── -->
+        <div class="hp-section">
+          <p class="hp-section-title">Optimizer</p>
+
+          <div class="hp-row">
+            <label class="hp-label">Solver</label>
+            <div class="hp-btn-group" id="grp_solver">
+              <button class="hpbg-btn active" data-val="adam"  onclick="setGroup('solver','adam',this)">Adam</button>
+              <button class="hpbg-btn"        data-val="sgd"   onclick="setGroup('solver','sgd',this)">SGD</button>
+              <button class="hpbg-btn"        data-val="lbfgs" onclick="setGroup('solver','lbfgs',this)">L-BFGS</button>
+            </div>
+          </div>
+
+          <div class="hp-row">
+            <label class="hp-label">Learning Rate
+              <span class="hp-badge" id="badge_lr">0.001</span>
+            </label>
+            <div class="hp-slider-wrap">
+              <input type="range" id="sl_lr" min="-4" max="-1" step="1" value="-3"
+                     oninput="updateLR(this.value)" class="hp-slider" />
+              <div class="slider-ticks">
+                <span>0.0001</span><span>0.001</span><span>0.01</span><span>0.1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── TRAINING ─────────────────────────── -->
+        <div class="hp-section">
+          <p class="hp-section-title">Training</p>
+
+          <div class="hp-row">
+            <label class="hp-label">Max Iterations
+              <span class="hp-badge" id="badge_iter">2000</span>
+            </label>
+            <div class="hp-slider-wrap">
+              <input type="range" id="sl_iter" min="100" max="5000" step="100" value="2000"
+                     oninput="updateIter(this.value)" class="hp-slider" />
+              <div class="slider-ticks">
+                <span>100</span><span>1000</span><span>2500</span><span>5000</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hp-row">
+            <label class="hp-label">Regularization α
+              <span class="hp-badge" id="badge_alpha">0.0001</span>
+            </label>
+            <div class="hp-slider-wrap">
+              <input type="range" id="sl_alpha" min="-5" max="-1" step="1" value="-4"
+                     oninput="updateAlpha(this.value)" class="hp-slider" />
+              <div class="slider-ticks">
+                <span>1e-5</span><span>1e-4</span><span>1e-3</span><span>1e-2</span><span>0.1</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hp-row">
+            <label class="hp-label">Train / Test Split</label>
+            <div class="hp-btn-group" id="grp_split">
+              <button class="hpbg-btn"        data-val="0.1" onclick="setGroup('split','0.1',this)">90/10</button>
+              <button class="hpbg-btn active" data-val="0.2" onclick="setGroup('split','0.2',this)">80/20</button>
+              <button class="hpbg-btn"        data-val="0.3" onclick="setGroup('split','0.3',this)">70/30</button>
+            </div>
+          </div>
+
+          <div class="hp-row">
+            <label class="hp-label">Early Stopping</label>
+            <div class="hp-toggle-wrap">
+              <label class="hp-toggle">
+                <input type="checkbox" id="chk_early" onchange="updateDiagram()" />
+                <span class="hp-toggle-track"><span class="hp-toggle-thumb"></span></span>
+              </label>
+              <span class="hp-toggle-lbl" id="lbl_early">Off</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- config summary badge row -->
+        <div class="cfg-summary" id="cfgSummary"></div>
+
+        <div class="train-dataset-info">
+          <span class="dataset-icon">📂</span>
+          <div>
+            <p class="dataset-name">bmw_global_sales_2018_2025.csv</p>
+            <p class="dataset-meta">3,072 rows · 9 features · target: Units_Sold</p>
+          </div>
+        </div>
+
+        <button class="btn-primary btn-train" id="trainBtn" onclick="startTraining()">
+          <span id="trainBtnLabel">Start Training</span>
+          <span id="trainBtnSpinner" class="btn-spinner" style="display:none;"></span>
+        </button>
+      </div>
+
+      <!-- RIGHT: live diagram + progress -->
+      <div class="train-right">
+
+        <!-- Live MLP Preview -->
+        <div class="glass-card live-diagram-card reveal" id="liveDiagramCard">
+          <div class="ld-header">
+            <p class="ld-title">Live Network Preview</p>
+            <span class="ld-badge" id="ldBadge">Input(9) → 64 → 32 → Output(1)</span>
+          </div>
+          <div class="network-diagram" id="liveDiagram" style="min-height:260px;"></div>
+        </div>
+
+        <!-- Progress card -->
+        <div class="glass-card train-progress-card reveal" id="trainProgressCard">
+          <p class="tp-title">Training Progress</p>
+          <div class="tp-stage-wrap">
+            <span class="tp-stage" id="trainStage">Waiting to start…</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar" id="progressBar" style="width:0%"></div>
+          </div>
+          <div class="progress-pct-row">
+            <span id="progressPct" class="progress-pct">0%</span>
+            <span class="progress-steps" id="progressSteps"></span>
+          </div>
+          <div class="pipeline" id="pipeline">
+            <div class="pipe-step" id="ps_load">  <span class="ps-dot"></span><span class="ps-lbl">Load Dataset</span></div>
+            <div class="pipe-step" id="ps_encode"><span class="ps-dot"></span><span class="ps-lbl">Encode Categoricals</span></div>
+            <div class="pipe-step" id="ps_scale"> <span class="ps-dot"></span><span class="ps-lbl">Scale Features</span></div>
+            <div class="pipe-step" id="ps_split"> <span class="ps-dot"></span><span class="ps-lbl">Train/Test Split</span></div>
+            <div class="pipe-step" id="ps_train"> <span class="ps-dot"></span><span class="ps-lbl">Train MLPRegressor</span></div>
+            <div class="pipe-step" id="ps_eval">  <span class="ps-dot"></span><span class="ps-lbl">Evaluate Model</span></div>
+            <div class="pipe-step" id="ps_save">  <span class="ps-dot"></span><span class="ps-lbl">Save Artifacts (.pkl)</span></div>
+            <div class="pipe-step" id="ps_reload"><span class="ps-dot"></span><span class="ps-lbl">Reload into Server</span></div>
+          </div>
+        </div>
+
+        <!-- Results card -->
+        <div class="glass-card train-result-card" id="trainResultCard" style="display:none;">
+          <div class="tr-header">
+            <span class="tr-icon">✅</span>
+            <div>
+              <p class="tr-title">Training Complete</p>
+              <p class="tr-sub" id="trIterLine">—</p>
+            </div>
+          </div>
+          <div class="tr-metrics" id="trMetrics"></div>
+          <div class="tr-actions">
+            <button class="btn-outline btn-sm" onclick="scrollToPredict()">Go to Predict →</button>
+            <button class="btn-outline btn-sm" onclick="startTraining()">Retrain</button>
+          </div>
+        </div>
+
+        <!-- Error card -->
+        <div class="glass-card train-error-card" id="trainErrorCard" style="display:none;">
+          <span class="te-icon">❌</span>
+          <p class="te-title">Training Failed</p>
+          <p class="te-msg" id="trainErrorMsg"></p>
+          <button class="btn-outline btn-sm" onclick="startTraining()" style="margin-top:14px">Retry</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════ -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="nav-brand" style="margin-bottom:14px">
+          <div class="nav-logo">B</div>
+          <span>BMW Prediction AI</span>
+        </div>
+        <p class="footer-desc">
+          AI-powered sales forecasting system using Neural Network (MLPRegressor)
+          trained on real-world BMW global sales data.
+        </p>
+      </div>
+      <div>
+        <p class="footer-label">Project Members</p>
+        <ul class="member-list">
+          <li><span class="dot-g"></span>Phitchaya Chanavong</li>
+          <li><span class="dot-g"></span>Tadthep Ruangphon</li>
+          <li><span class="dot-g"></span>Phittayut Theanum</li>
+          <li><span class="dot-g"></span>Pattarapong Phobang</li>
+        </ul>
+      </div>
+      <div>
+        <p class="footer-label">Course Details</p>
+        <p class="footer-course">Data Mining &amp; Machine Learning</p>
+        <p class="footer-faculty">Faculty Science of Technology Computer Science</p>
+        <p class="footer-year">Academic Year 2025</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2025 BMW Sales Prediction AI — Data Mining Project</p>
+      <div class="footer-tech">
+        <span class="status-dot online"></span>
+        Flask · scikit-learn · MLPRegressor · Chart.js
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- ── pass chart data from Flask ──────────────────────────── -->
+<script>
+  const CHART_DATA = {{ chart_data | tojson }};
+  const MODEL_READY = {{ 'true' if model_ready else 'false' }};
+</script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
